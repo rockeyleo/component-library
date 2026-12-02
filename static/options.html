@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>选项管理 · 元件库</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+        <rect x="2" y="2" width="7" height="7" rx="1.5" fill="currentColor"/>
+        <rect x="11" y="2" width="7" height="7" rx="1.5" fill="currentColor" opacity=".45"/>
+        <rect x="2" y="11" width="7" height="7" rx="1.5" fill="currentColor" opacity=".45"/>
+        <rect x="11" y="11" width="7" height="7" rx="1.5" fill="currentColor"/>
+      </svg>
+    </span>
+    <div class="brand-text">
+      <h1>选项管理</h1>
+      <p>Component Options</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <a class="btn primary" href="/">返回元件库</a>
+  </div>
+</header>
+
+<main>
+  <section class="panel">
+    <p class="muted intro">
+      维护新增 / 编辑元件时的下拉选项，可直接添加或删除。这里的列表也会随 AI 识别提示词一起下发，
+      便于模型按统一用词填写。
+    </p>
+    <div id="option-groups"></div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+<script src="/static/options.js"></script>
+</body>
+</html>

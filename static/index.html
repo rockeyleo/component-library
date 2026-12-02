@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>元件库管理系统</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+        <rect x="2" y="2" width="7" height="7" rx="1.5" fill="currentColor"/>
+        <rect x="11" y="2" width="7" height="7" rx="1.5" fill="currentColor" opacity=".45"/>
+        <rect x="2" y="11" width="7" height="7" rx="1.5" fill="currentColor" opacity=".45"/>
+        <rect x="11" y="11" width="7" height="7" rx="1.5" fill="currentColor"/>
+      </svg>
+    </span>
+    <div class="brand-text">
+      <h1>元件库</h1>
+      <p>Component Library</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <a class="btn ghost" href="/options">选项管理</a>
+    <button class="btn ghost" id="btn-device">元件库接入</button>
+    <button class="btn ghost" id="btn-import">导入 CSV</button>
+    <a class="btn primary" href="/api/export.csv" download="components.csv">导出 CSV</a>
+  </div>
+</header>
+
+<main>
+  <section class="stats">
+    <div class="card">
+      <span class="card-label">元件总数</span>
+      <span class="card-value" id="stat-total">-</span>
+    </div>
+    <div class="card">
+      <span class="card-label">已入库</span>
+      <span class="card-value" id="stat-stored">-</span>
+    </div>
+    <div class="card">
+      <span class="card-label">待入库</span>
+      <span class="card-value" id="stat-registered">-</span>
+    </div>
+    <div class="card">
+      <span class="card-label">缺货元件</span>
+      <span class="card-value" id="stat-zero">-</span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="toolbar">
+      <input type="search" id="q" class="input search" placeholder="搜索料号、名称、型号、位置…" autocomplete="off">
+      <select id="filter-field" class="input select" aria-label="筛选栏目">
+        <option value="">全部栏目</option>
+        <option value="category">大类</option>
+        <option value="subcategory">小类</option>
+        <option value="package">封装</option>
+        <option value="unit">单位</option>
+        <option value="tolerance">精度</option>
+        <option value="ratings">耐性</option>
+        <option value="status">状态</option>
+        <option value="quantity">库存</option>
+      </select>
+      <select id="filter-value" class="input select hidden" aria-label="筛选种类"></select>
+      <input id="filter-number" class="input filter-number hidden" type="number" min="0" step="1" placeholder="数量" aria-label="筛选库存数量">
+      <button type="button" class="btn ghost sm hidden" id="filter-clear">取消筛选</button>
+      <button class="btn primary" id="btn-add">+ 新增元件</button>
+      <button class="btn ghost" id="btn-photo">拍照录入</button>
+    </div>
+
+    <div class="bulk-bar hidden" id="bulk-bar">
+      <span id="bulk-count">已选 0 项</span>
+      <button type="button" class="btn ghost sm" id="bulk-confirm">批量确认</button>
+      <button type="button" class="btn ghost sm" id="bulk-merge">合并</button>
+      <button type="button" class="btn danger sm" id="bulk-delete">批量删除</button>
+    </div>
+
+    <div class="table-wrap">
+      <table id="table">
+        <thead>
+          <tr>
+            <th class="check"><input type="checkbox" id="check-all" aria-label="全选当前页"></th>
+            <th class="sortable" data-sort="part_no">料号<span class="sort-arrow"></span></th>
+            <th class="sortable" data-sort="name">名称<span class="sort-arrow"></span></th>
+            <th class="sortable" data-sort="category">类别<span class="sort-arrow"></span></th>
+            <th class="sortable" data-sort="package">封装<span class="sort-arrow"></span></th>
+            <th class="sortable" data-sort="value">值<span class="sort-arrow"></span></th>
+            <th class="sortable" data-sort="tolerance">精度<span class="sort-arrow"></span></th>
+            <th class="sortable" data-sort="ratings">耐性<span class="sort-arrow"></span></th>
+            <th class="sortable num" data-sort="quantity">库存<span class="sort-arrow"></span></th>
+            <th class="sortable" data-sort="status">状态<span class="sort-arrow"></span></th>
+            <th class="sortable" data-sort="location">位置<span class="sort-arrow"></span></th>
+            <th class="sortable" data-sort="updated_at">更新时间<span class="sort-arrow"></span></th>
+            <th class="actions">操作</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div class="empty hidden" id="empty">
+        <p class="empty-title">暂无元件</p>
+        <p class="muted">点击右上角「导入 CSV」，或通过「新增元件」添加第一条记录</p>
+      </div>
+    </div>
+
+    <div class="pager">
+      <span id="page-info" class="muted">-</span>
+      <div class="pager-btns">
+        <button class="btn ghost sm" id="prev">上一页</button>
+        <button class="btn ghost sm" id="next">下一页</button>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>数据版本 <strong id="foot-version">-</strong></span>
+    <span class="dot">·</span>
+    <span>最近更新 <span id="foot-time">-</span></span>
+  </footer>
+</main>
+
+<!-- 新增 / 编辑 -->
+<div class="overlay hidden" id="modal">
+  <form class="modal" id="form" autocomplete="off">
+    <h2 id="modal-title">新增元件</h2>
+    <div class="form-grid">
+      <label>料号
+        <input class="input" name="part_no" maxlength="64" placeholder="可留空">
+      </label>
+      <label><span class="field-label">名称 <em>*</em></span>
+        <input class="input" name="name" required maxlength="128" placeholder="如 电阻 / TB6612FNG">
+      </label>
+      <label>品牌
+        <input class="input" name="brand" maxlength="128" placeholder="如 TOSHIBA / 厚声">
+      </label>
+      <label>来源
+        <input class="input" name="source" maxlength="128" placeholder="如 优信 / 欧贝顿 / 立创">
+      </label>
+      <label>大类
+        <select class="input" name="category" data-options="category"></select>
+      </label>
+      <label>小类
+        <select class="input" name="subcategory" data-options="subcategory" disabled></select>
+      </label>
+      <label>封装
+        <select class="input" name="package" data-options="package"></select>
+      </label>
+      <label>嘉立创编号
+        <input class="input" name="jlc_part_no" maxlength="32" placeholder="如 C88224">
+      </label>
+      <label>值
+        <input class="input" name="value" maxlength="64" placeholder="如 56.2K / 100n / 4R7">
+      </label>
+      <label>单位
+        <select class="input" name="unit" data-options="unit"></select>
+      </label>
+      <label>公差
+        <select class="input" name="tolerance" data-options="tolerance"></select>
+      </label>
+      <label>耐性
+        <select class="input" name="ratings" data-options="ratings"></select>
+      </label>
+      <label>库存
+        <input class="input" name="quantity" type="number" min="0" step="1" value="0">
+      </label>
+      <label>状态
+        <select class="input" name="status">
+          <option value="registered">待入库（仅登记）</option>
+          <option value="stored">已入库</option>
+        </select>
+      </label>
+      <label>存放位置
+        <input class="input" name="location" maxlength="64" placeholder="如 A1-03">
+        <span class="field-hint" id="location-hint">仅登记时不填，入库时由小电脑分配</span>
+      </label>
+      <label class="span2">参数 / 备注
+        <input class="input" name="parameters" maxlength="500" placeholder="如 10kΩ ±1% 1/16W；批次、供应商等说明">
+      </label>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn ghost" data-close>取消</button>
+      <button type="submit" class="btn primary" id="btn-save">保存</button>
+    </div>
+  </form>
+</div>
+
+<!-- 合并元件 -->
+<div class="overlay hidden" id="merge-modal">
+  <div class="modal wide">
+    <h2>合并元件</h2>
+    <p class="muted intro" id="merge-intro"></p>
+    <div class="merge-target" id="merge-target"></div>
+    <div class="merge-fields" id="merge-fields"></div>
+    <div class="modal-actions">
+      <span class="muted" id="merge-note"></span>
+      <button type="button" class="btn ghost" data-close>取消</button>
+      <button type="button" class="btn primary" id="merge-confirm">确认合并</button>
+    </div>
+  </div>
+</div>
+
+<!-- 导入 CSV -->
+<div class="overlay hidden" id="import-modal">
+  <div class="modal">
+    <h2>导入 CSV</h2>
+    <p class="muted intro">
+      按料号新增或更新，文件需为 UTF-8 编码，表头至少包含「料号」「名称」。
+      可与导出的 CSV 保持相同列格式。
+    </p>
+    <label class="file-drop">
+      <input type="file" id="file" accept=".csv,text/csv">
+      <span class="file-drop-title">选择 CSV 文件</span>
+      <span class="muted" id="file-name">未选择文件</span>
+    </label>
+    <p class="hint">
+      没有文件？<a href="/static/sample_components.csv" download>下载示例 CSV</a>
+    </p>
+    <div class="import-result" id="import-result"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn ghost" data-close>关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 拍照录入 -->
+<div class="overlay hidden" id="photo-modal">
+  <div class="modal wide">
+    <h2>拍照录入</h2>
+    <p class="muted intro">
+      可一次选择多张照片，服务端会在后台逐张识别并直接录入为「待入库」记录。
+      原图会随记录保存；识别结果先用高亮色标记为未确认，核对后点操作列「确认」按钮转为普通颜色。
+    </p>
+
+    <div class="ai-notice hidden" id="ai-notice"></div>
+
+    <div class="photo-row">
+      <label class="file-drop small">
+        <input type="file" id="photo-file" accept="image/*" multiple>
+        <span class="file-drop-title">拍照 / 选择图片</span>
+        <span class="muted" id="photo-name">支持 JPG / PNG / WEBP，可多选</span>
+      </label>
+    </div>
+    <div class="photo-thumbs hidden" id="photo-thumbs"></div>
+
+    <label class="hint-input">补充说明（可选）
+      <input class="input" id="photo-hint" maxlength="200" placeholder="如：这盘是 0603 电阻，数量按 5000 计">
+    </label>
+
+    <p class="hint">一次最多 8 张。提交后可以直接关闭窗口，识别结果会自动出现在列表；未确认记录会高亮显示。</p>
+
+    <div class="modal-actions photo-footer">
+      <span class="muted" id="ai-status-text"></span>
+      <div class="photo-footer-btns">
+        <button type="button" class="btn ghost" data-close>关闭</button>
+        <button type="button" class="btn primary" id="btn-recognize" disabled>提交后台识别</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 原图查看 -->
+<div class="overlay hidden" id="image-modal">
+  <div class="modal wide">
+    <h2 id="image-title">原图</h2>
+    <p class="muted" id="image-meta"></p>
+    <div class="image-view">
+      <img id="image-full" alt="元件原图">
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn ghost" data-close-image>关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 元件库接入 -->
+<div class="overlay hidden" id="device-modal">
+  <div class="modal">
+    <h2>元件库接入</h2>
+    <p class="muted intro">
+      小电脑与服务器需在同一网络。Windows 首次运行时请在防火墙中放行对应端口。
+    </p>
+
+    <div class="field-block">
+      <div class="field-head">
+        <span>CSV 下载地址</span>
+        <button type="button" class="btn ghost sm" data-copy="device-csv-url">复制</button>
+      </div>
+      <code id="device-csv-url">-</code>
+    </div>
+
+    <div class="field-block">
+      <div class="field-head">
+        <span>变更通知接口（长轮询）</span>
+        <button type="button" class="btn ghost sm" data-copy="device-watch-url">复制</button>
+      </div>
+      <code id="device-watch-url">-</code>
+    </div>
+
+    <div class="field-block">
+      <div class="field-head">
+        <span>客户端同步命令</span>
+        <button type="button" class="btn ghost sm" data-copy="device-cmd">复制</button>
+      </div>
+      <code id="device-cmd">-</code>
+    </div>
+
+    <div class="field-block">
+      <div class="field-head">
+        <span>终端添加条目接口</span>
+        <button type="button" class="btn ghost sm" data-copy="device-add-url">复制</button>
+      </div>
+      <code id="device-add-url">-</code>
+    </div>
+
+    <ol class="steps">
+      <li>把 <code>client/elf_client.py</code> 拷贝到小电脑。</li>
+      <li>运行上面的命令，客户端通过长轮询等待变更，有更新才下载 CSV（默认 25 秒超时后自动重连）。</li>
+      <li>网络受限或不支持长连接时，可加 <code>--poll</code> 改为定时轮询。</li>
+      <li>需要新增条目时，向终端添加接口 POST JSON，默认状态为待入库；单条或 <code>{"items":[...]}</code> 批量均可。</li>
+      <li>仅登记未入库的元件，由小电脑调用 <code>POST /api/stock-in</code> 分配位置并确认入库。</li>
+    </ol>
+
+    <div class="modal-actions">
+      <button type="button" class="btn ghost" data-close>关闭</button>
+    </div>
+  </div>
+</div>
+
+<datalist id="category-list">
+  <option value="电阻"></option>
+  <option value="电容"></option>
+  <option value="电感"></option>
+  <option value="肖特基二极管"></option>
+  <option value="整流二极管"></option>
+  <option value="稳压二极管"></option>
+  <option value="开关二极管"></option>
+  <option value="发光二极管"></option>
+  <option value="三极管"></option>
+  <option value="MOS管"></option>
+  <option value="IGBT"></option>
+  <option value="集成电路"></option>
+  <option value="连接器"></option>
+  <option value="开关"></option>
+  <option value="传感器"></option>
+  <option value="开发板"></option>
+  <option value="晶振"></option>
+  <option value="继电器"></option>
+  <option value="其他"></option>
+</datalist>
+<datalist id="package-list">
+  <option value="0201"></option>
+  <option value="0402"></option>
+  <option value="0603"></option>
+  <option value="0805"></option>
+  <option value="1206"></option>
+  <option value="1210"></option>
+  <option value="1812"></option>
+  <option value="2010"></option>
+  <option value="2512"></option>
+  <option value="SOT-23"></option>
+  <option value="SOT-23-6"></option>
+  <option value="SOT-223"></option>
+  <option value="SC-70-6"></option>
+  <option value="SOP-8"></option>
+  <option value="SOIC-8"></option>
+  <option value="SSOP-24-208mil"></option>
+  <option value="QFN-32"></option>
+  <option value="DFN-8"></option>
+  <option value="TO-220"></option>
+  <option value="TO-252"></option>
+  <option value="SMA"></option>
+  <option value="SMB"></option>
+  <option value="SMC"></option>
+</datalist>
+<datalist id="unit-list">
+  <option value="Ω"></option>
+  <option value="F"></option>
+  <option value="H"></option>
+  <option value="V"></option>
+  <option value="A"></option>
+  <option value="W"></option>
+</datalist>
+<datalist id="tolerance-list">
+  <option value="0.1%"></option>
+  <option value="±0.1%"></option>
+  <option value="0.5%"></option>
+  <option value="±0.5%"></option>
+  <option value="1%"></option>
+  <option value="±1%"></option>
+  <option value="2%"></option>
+  <option value="±2%"></option>
+  <option value="5%"></option>
+  <option value="±5%"></option>
+  <option value="10%"></option>
+  <option value="±10%"></option>
+</datalist>
+<datalist id="ratings-list">
+  <option value="16V"></option>
+  <option value="25V"></option>
+  <option value="50V"></option>
+  <option value="100V"></option>
+  <option value="500mA"></option>
+  <option value="1A"></option>
+  <option value="2A"></option>
+  <option value="3A"></option>
+  <option value="1/8W"></option>
+  <option value="1/4W"></option>
+  <option value="1/2W"></option>
+  <option value="1W"></option>
+</datalist>
+<div class="toast" id="toast"></div>
+<div class="ai-progress hidden" id="ai-progress">
+  <span class="ai-progress-dot"></span>
+  <span id="ai-progress-text">AI 识别中…</span>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
